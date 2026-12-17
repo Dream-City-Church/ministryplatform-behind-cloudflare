@@ -4,7 +4,7 @@ Things we noticed along the way that aren't resolved yet. If you know the answer
 
 ## App restarts invalidate in-progress tokens
 
-Right after the widgets app restarted (from the `web.config` change), anyone holding a token issued **before** the restart got one CSRF 403 until they reloaded the page. Three real requests failed this way in the first 30 seconds.
+Right after the widgets app restarted (from the cutover `web.config` change), anyone holding a token issued **before** the restart got one CSRF 403 until they reloaded the page. Three real requests failed this way in the first 30 seconds.
 
 That means **every restart or app pool recycle** causes a short burst of failures for people mid-form. IIS recycles app pools every 1,740 minutes (29 hours) by default, so this can happen at random times of day.
 
@@ -36,4 +36,4 @@ The MP check-in print service polls a URL with its **password in the query strin
 
 ## IIS changes are easy to lose
 
-The fix lives in a file MP owns. See [CHECKLIST.md](../CHECKLIST.md) for what to re-check after upgrades.
+The widgets fix lives in a file MP owns, and an upgrade can overwrite it. See the after-upgrade checks in [05](05-verify-and-troubleshoot.md#ongoing). It's worth asking MP support whether there's a supported place for `ASPNETCORE_FORWARDEDHEADERS_ENABLED` that survives upgrades.

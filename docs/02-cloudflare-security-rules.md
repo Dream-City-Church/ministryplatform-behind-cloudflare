@@ -1,9 +1,11 @@
-# 05 – Cloudflare security rules for MinistryPlatform
+# 02 – Cloudflare security rules for MinistryPlatform
 
 **Tested with:** Cloudflare **Pro**.
 **Goal:** protect MinistryPlatform from known vulnerabilities, malicious requests and automated attacks without breaking legitimate API integrations.
 
-This is the WAF and bot configuration we set up when we first put MP behind Cloudflare. The short version: **keep the Cloudflare Managed Ruleset on everything, and make narrow exceptions for the MP API path only.**
+This is the WAF and bot configuration we set up when we first put MP behind Cloudflare. The short version: **keep the Cloudflare Managed Ruleset on everything, and make narrow exceptions for the MP API paths only.**
+
+**Build all of this before cutover.** These rules only apply to traffic that goes through Cloudflare, so they have no effect on MP until you turn on the orange cloud in [04](04-cutover.md). If your website is already on Cloudflare in the same zone, the zone-wide settings in step 1 already apply to it.
 
 > Dashboard names move around. Depending on when you read this, rules may be under **Security → WAF** or the newer **Security → Security rules**. Rule names, features and navigation also differ by plan.
 
@@ -122,7 +124,7 @@ Cloudflare has several rules with the same name. Usually one checks the URL and 
 On Enterprise you'd override these rules to **Log** for the API path and watch which ones still match. The Log action isn't available on Pro, so:
 
 1. **Check Security Events history** for the API path from before each exception existed. Rules that never fired on legitimate traffic are candidates to remove.
-2. **Remove exceptions in small batches** during a quiet window, run the checks in [section 5](#5-verify) plus a pass of every integration and sync job, and watch Security Events. Put back any rule that blocks legitimate calls.
+2. **Remove exceptions in small batches** during a quiet window, run the checks in [05](05-verify-and-troubleshoot.md#test-the-mp-api-paths) plus a pass of every integration and sync job, and watch Security Events. Put back any rule that blocks legitimate calls.
 
 ### Untested idea: only skip for authenticated REST API calls
 
@@ -164,51 +166,9 @@ Rather than maintain a long list of individual OWASP exceptions, we excluded the
 
 ---
 
-## 5. Verify
+## 5. Also add the compression rule
 
-After creating the exceptions, test the common API operations:
-
-- [ ] Authentication and token retrieval (if your install's OAuth endpoint lives outside the three paths, check Security Events for it)
-- [ ] Reading records through `/ministryplatformapi/tables/`
-- [ ] Filters with `IS NULL` and `IS NOT NULL`
-- [ ] Filters with several `AND` / `OR` conditions
-- [ ] Creating and updating records
-- [ ] File uploads
-- [ ] `$select`, `$orderby` and `$groupby` with functions and expressions
-- [ ] Each existing third-party integration and scheduled job
-- [ ] In the Platform UI: page views with filters, searches, advanced search, and saving records (`/mp/api/`)
-- [ ] On the website: an event registration, a custom form, a group inquiry and a serve sign-up, both anonymous and signed in (`/widgets/api/`)
-
-### Troubleshooting
-
-If an API call returns **Cloudflare HTML instead of JSON**:
-
-1. Open **Security → Events**.
-2. Find the request by its **Cloudflare Ray ID** (in the response's `cf-ray` header or on the block page).
-3. Note which rule and which security feature acted.
-4. Decide whether the request was legitimate.
-5. If it was, create the **narrowest** exception that fixes it.
-
-| What you see | Likely cause |
-|---|---|
-| *Sorry, you have been blocked* | WAF managed rule or custom security rule (on a file upload, check `XSS, HTML Injection - Base Tag`) |
-| *Just a moment...* | Cloudflare challenge (bot or OWASP) |
-| `949110: Inbound Anomaly Score Exceeded` in Events | OWASP anomaly threshold |
-| An `SQLi - ...` rule in Events | Managed Ruleset false positive on an API filter |
-| Integration error `invalid character '\x1f'` (JSON, not HTML) | Not a security rule: the client can't read compressed responses. See [06](06-cloudflare-other-settings.md#turn-off-compression-for-the-api-paths) |
-
-Avoid blanket bypasses just to make an integration work.
-
----
-
-## 6. Protect the origin
-
-Cloudflare can't protect traffic that doesn't go through it. See [03 – Lock the origin to Cloudflare](03-origin-lockdown.md). Also:
-
-- Restrict admin access (RDP, management ports) to VPN or trusted networks.
-- Make sure no other DNS record (old `A` records, `mail.`, `ftp.`, `direct.`) exposes the origin IP.
-- Consider **Authenticated Origin Pulls** (mTLS from Cloudflare to your origin).
-- Keep Windows Server, IIS and .NET Framework patched.
+The compression rule uses the same expression, but it isn't a security rule: it's under **Rules → Compression Rules**. See [03](03-cloudflare-other-settings.md#turn-off-compression-for-the-api-paths).
 
 ---
 
@@ -230,6 +190,7 @@ Cloudflare can't protect traffic that doesn't go through it. See [03 – Lock th
 - These exceptions were tested on **one** MP deployment. Your integrations may hit other false positives.
 - Keep exceptions scoped to the **API paths**, never the whole hostname. Note that this leaves the MP sign-in pages, static files and the rest of the Platform UI fully protected.
 - Review Security Events periodically, especially after Cloudflare publishes managed-rule updates.
+- Testing these rules and troubleshooting blocked calls: [05 – Verify and troubleshoot](05-verify-and-troubleshoot.md).
 
 ## Suggestions we haven't tested yet
 
@@ -237,3 +198,7 @@ These aren't part of the tested setup above, but are worth considering:
 
 - **Other non-browser MP paths.** Check-in kiosks and the check-in print service (`/checkin/...`) are also automated clients. We haven't seen them challenged, but if Security Events show challenges there, add those paths to the Super Bot Fight Mode skip rule only. The check-in print service in particular is an unattended client.
 - **Rate limits.** Set thresholds with your heaviest legitimate traffic in mind: registration rushes when an event opens, and sync jobs that page through large tables.
+
+## Next
+
+[03 – Other Cloudflare settings](03-cloudflare-other-settings.md): compression, caching and APO.

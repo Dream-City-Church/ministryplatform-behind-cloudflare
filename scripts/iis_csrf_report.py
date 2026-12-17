@@ -10,7 +10,7 @@ Before the fix:  "different" rows are mostly 403.
 After the fix:   "different" rows are 200/401 like everything else.
 
 Requirements: Python 3.8+, standard library only.
-Needs the CF-Connecting-IP custom field in your IIS logging (see docs/03).
+Needs the CF-Connecting-IP custom field in your IIS logging (see docs/01).
 
 Usage:
   python iis_csrf_report.py u_ex261214.log
@@ -119,7 +119,7 @@ def main():
             forbidden.append((r["time"], endpoint, match))
 
     if not saw_field:
-        print(f"WARNING: no values found for field '{args.field}'. Add it to IIS logging (docs/03) "
+        print(f"WARNING: no values found for field '{args.field}'. Add it to IIS logging (docs/01) "
               f"or pass --field with the exact name from the #Fields line.\n", file=sys.stderr)
 
     print(f"Widget API POSTs between {args.after} and {args.before} UTC\n")
