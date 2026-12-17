@@ -43,4 +43,4 @@ The new column appears at the end of each log line, and its name appears in the 
 
 ## A note on the URL Rewrite approach
 
-Many guides for IIS behind Cloudflare say to add a URL Rewrite rule that copies `CF-Connecting-IP` into `REMOTE_ADDR`. That works for classic ASP.NET apps, but **it did nothing for the MP widgets app**. See [04](04-what-didnt-work.md). Keep the logging field and skip the rewrite rule.
+Many guides for IIS behind Cloudflare say to add a URL Rewrite rule that copies `CF-Connecting-IP` into `REMOTE_ADDR`. That works for classic ASP.NET apps, but **it doesn't fix the MP widgets app**; you still need [02](02-fix-widgets-forwarded-headers.md). Having the rule in place doesn't hurt (we kept ours), but like the widgets change it trusts a header that only Cloudflare should be able to send, so it depends on this firewall lockdown. See [04](04-what-didnt-work.md#iis-url-rewrite-set-remote_addr-from-cf-connecting-ip).

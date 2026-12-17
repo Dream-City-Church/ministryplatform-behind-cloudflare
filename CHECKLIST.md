@@ -24,6 +24,14 @@
 - [ ] Run `scripts/csrf-idle-test.js` once
 - [ ] The `CF-Connecting-IP` logging field is still there
 
+## If you ever change or remove the proxy
+
+Grey-clouding the MP hostname, switching to another proxy or CDN, or opening the firewall to non-Cloudflare sources:
+
+- [ ] Remove or update the IIS URL Rewrite rule that sets `REMOTE_ADDR` from `CF-Connecting-IP`, if you have one ([04](docs/04-what-didnt-work.md#iis-url-rewrite-set-remote_addr-from-cf-connecting-ip))
+- [ ] Re-evaluate `ASPNETCORE_FORWARDEDHEADERS_ENABLED` in `widgets\web.config` ([02](docs/02-fix-widgets-forwarded-headers.md))
+- [ ] Both trust forwarded headers, so they're only safe while nothing but your proxy can reach the server
+
 ## Every few months
 
 - [ ] Compare Cloudflare's published IP ranges with your firewall rule

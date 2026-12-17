@@ -95,6 +95,10 @@ All four use this expression. Replace the hostname with yours.
 - [ ] The `CF-Connecting-IP` log field is still there.
 - [ ] Run `scripts/csrf-idle-test.js`.
 
+## If you ever change or remove the proxy
+
+- [ ] Remove or update any IIS URL Rewrite rule that sets `REMOTE_ADDR` from `CF-Connecting-IP`, and re-evaluate the step 6 `web.config` line. Both trust forwarded headers, which is only safe while nothing but your proxy can reach the server.
+
 ## Every few months
 
 - [ ] Compare Cloudflare's IP ranges with your firewall rule.

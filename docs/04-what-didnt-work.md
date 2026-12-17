@@ -25,7 +25,11 @@ This is the standard advice for IIS behind Cloudflare, and we tried it first. Al
 
 **Lesson:** our first quick browser test after this change "passed" because every request happened to go through one Cloudflare IP. Always confirm in the IIS log that a test actually crossed Cloudflare IPs before you call something fixed.
 
-If you added this rule, you can remove it (server → URL Rewrite → select the rule → Remove). Keep the `CF-Connecting-IP` logging field.
+**We left the rule in place.** It doesn't hurt anything, and classic ASP.NET parts of the server may use the real visitor IP because of it. It just doesn't fix the widgets, which is why you also need the change in [02](02-fix-widgets-forwarded-headers.md).
+
+**If you keep it, remember it's there whenever the proxy changes.** The rule trusts the `CF-Connecting-IP` header from whoever sends it. That's only safe while the firewall lets nothing but Cloudflare reach the server. If you ever grey-cloud the MP hostname, move to a different proxy or CDN, or open the firewall to other sources, remove or update the rule at the same time. Otherwise anyone could send their own `CF-Connecting-IP` header and appear to come from any IP. (The same goes for `ASPNETCORE_FORWARDEDHEADERS_ENABLED`.)
+
+To remove it: IIS Manager → server → URL Rewrite → select the rule → Remove.
 
 ## Cloudflare session affinity ("sticky sessions")
 

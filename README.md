@@ -43,7 +43,7 @@ Then lock the origin firewall to Cloudflare's IP ranges. Details: [docs/05](docs
 
 2. **Lock your origin firewall so only Cloudflare's IP ranges can reach the MP server on 443.** Step 1 makes the app trust `X-Forwarded-For` from *any* sender, so it is only safe when nobody can reach IIS without going through Cloudflare.
 
-**What did *not* work:** an IIS URL Rewrite rule that sets `REMOTE_ADDR` from `CF-Connecting-IP`. That is the common advice for IIS behind Cloudflare, but the widgets app is ASP.NET Core running in-process and ignores it. See [docs/04-what-didnt-work.md](docs/04-what-didnt-work.md).
+**What did *not* fix it:** an IIS URL Rewrite rule that sets `REMOTE_ADDR` from `CF-Connecting-IP`. That is the common advice for IIS behind Cloudflare, but the widgets app is ASP.NET Core running in-process and ignores it. The rule is harmless and we left it in place, but it has to be updated or removed if the proxy ever changes. See [docs/04-what-didnt-work.md](docs/04-what-didnt-work.md).
 
 ---
 
