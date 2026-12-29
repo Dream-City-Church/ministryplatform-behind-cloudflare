@@ -3,7 +3,7 @@
 **Tested with:** Cloudflare **Pro**.
 **Goal:** protect MinistryPlatform from known vulnerabilities, malicious requests and automated attacks without breaking legitimate API integrations.
 
-This is the WAF and bot configuration we set up when we first put MP behind Cloudflare. The short version: **keep the Cloudflare Managed Ruleset on everything, and make narrow exceptions for the MP API paths only.**
+This is the WAF and bot configuration we set up when we first put MP behind Cloudflare. The short version: **keep the Cloudflare Managed Ruleset on everything, and make narrow exceptions for MP's paths.** Most cover only the API paths. The OWASP exception also covers the rest of the Platform UI, because MP's reports need it.
 
 **Build all of this before cutover.** These rules only apply to traffic that goes through Cloudflare, so they have no effect on MP until you turn on the orange cloud in [04](04-cutover.md). If your website is already on Cloudflare in the same zone, the zone-wide settings in step 1 already apply to it.
 
@@ -28,7 +28,7 @@ This is the main reason the Managed Ruleset must stay on for the MP API path, ev
 | Feature | Setting |
 |---|---|
 | Cloudflare Managed Ruleset | **Enabled** everywhere, including the API |
-| OWASP Core Ruleset | Enabled, **with an API exception** (step 4) |
+| OWASP Core Ruleset | Enabled, **with an exception for the API and Platform UI** (step 4) |
 | Super Bot Fight Mode | Enabled, **with an API exception** (step 2) |
 | Browser Integrity Check | Enabled, unless testing shows problems |
 | DDoS protection | Enabled |
@@ -43,7 +43,7 @@ MP integrations (sync jobs, Azure Functions and Logic Apps, third-party apps) ca
 Create a **custom rule**:
 
 - **Name:** `MinistryPlatform API - Bot Protection Bypass`
-- **Expression** (we use the same one for every exception on this page):
+- **Expression** (steps 2 and 3 use this one; the OWASP exception in step 4 is wider):
   ```
   (http.host eq "your.ministryplatform.host"
    and (starts_with(lower(http.request.uri.path), "/ministryplatformapi/")
@@ -144,7 +144,9 @@ Caveats:
 
 Similarly, the `XSS, HTML Injection - Base Tag` skip could be narrowed to the paths and methods that actually upload files (`POST`/`PUT`) instead of all three API paths.
 
-## 4. Skip the OWASP Core Ruleset for the MP API
+## 4. Skip the OWASP Core Ruleset for the MP API and Platform UI
+
+### API calls
 
 Legitimate API calls also triggered:
 
@@ -154,41 +156,64 @@ Legitimate API calls also triggered:
 
 The OWASP ruleset scores each request, and a query with several SQL-like conditions (`IS NULL`, `AND`, `OR`, comparisons) adds up points until it crosses the threshold and gets a Managed Challenge. An API client can't solve a challenge, so the integration fails.
 
-Rather than maintain a long list of individual OWASP exceptions, we excluded the OWASP Core Ruleset from the API path:
+### Reports
+
+We first limited this exception to the three API paths. Later, MP reports stopped loading, with **403** responses in the browser's Network tab. Security Events showed the OWASP anomaly score challenging files the report viewer loads in the background:
+
+- `/mp/Reserved.ReportViewerWebControl.axd` (the report viewer's scripts, styles, icons and exports)
+- `/mp/WebResource.axd` (an ASP.NET script)
+
+These are normal parts of ASP.NET and the Microsoft report viewer. A browser can't complete a challenge on a script or image request, so the report never appears.
+
+Adding the first path only moved the problem to the second. Report pages also load `/mp/ScriptResource.axd` and post large encoded forms, so rather than keep adding paths one at a time, we widened the exception to all of `/mp/`.
+
+### The exception
+
+Rather than maintain a long list of individual OWASP exceptions, we excluded the OWASP Core Ruleset from these paths:
 
 - **Name:** `MinistryPlatform API - OWASP Exception`
-- **Expression:** the same three-path expression as step 2
+- **Expression:** like step 2, but with `/mp/` instead of `/mp/api/`:
+  ```
+  (http.host eq "your.ministryplatform.host"
+   and (starts_with(lower(http.request.uri.path), "/ministryplatformapi/")
+     or starts_with(lower(http.request.uri.path), "/mp/")
+     or starts_with(lower(http.request.uri.path), "/widgets/api/")))
+  ```
 - **Action:** Skip
   - ✅ **Cloudflare OWASP Core Ruleset**
   - ❌ Cloudflare Managed Ruleset
 
-**Result:** integrations run their queries without OWASP challenges, and the API still gets the Managed Ruleset's exploit and CVE protection. Cloudflare's own documentation says the OWASP Core Ruleset is prone to false positives and adds only marginal benefit on top of the Managed Ruleset, so the trade-off is small.
+**Use the wider `/mp/` path only in this exception.** Keep the Super Bot Fight Mode and Managed Ruleset exceptions on `/mp/api/`, so the rest of the Platform UI keeps those protections.
+
+**Result:** integrations and reports run without OWASP challenges, and all of these paths still get the Managed Ruleset's exploit and CVE protection. Cloudflare's own documentation says the OWASP Core Ruleset is prone to false positives and adds only marginal benefit on top of the Managed Ruleset, so the trade-off is small.
+
+If reports still don't load, check [Rocket Loader](03-cloudflare-other-settings.md#turn-off-rocket-loader-for-mp).
 
 ---
 
-## 5. Also add the compression rule
+## 5. Also add the compression and Rocket Loader rules
 
-The compression rule uses the same expression, but it isn't a security rule: it's under **Rules → Compression Rules**. See [03](03-cloudflare-other-settings.md#turn-off-compression-for-the-api-paths).
+These aren't security rules, so they're under **Rules** instead. The compression rule uses the expression from step 2; the Rocket Loader rule covers the whole MP hostname. See [03](03-cloudflare-other-settings.md).
 
 ---
 
 ## Final configuration
 
-| Protection | Website (everything else) | MP API paths (`/ministryplatformapi/`, `/mp/api/`, `/widgets/api/`) |
-|---|---|---|
-| Cloudflare Managed Ruleset | ✅ Enabled | ✅ Enabled |
-| CVE rules (e.g. NemesIIS) | ✅ Enabled | ✅ Enabled |
-| Specific SQLi rules + `XSS, HTML Injection - Base Tag` ([list](#rules-we-currently-skip-on-the-mp-api-paths)) | ✅ Enabled | ❌ Excluded |
-| OWASP Core Ruleset | ✅ Enabled | ❌ Excluded |
-| Super Bot Fight Mode | ✅ Enabled | ❌ Excluded |
-| DDoS protection | ✅ Enabled | ✅ Enabled |
-| Rate limiting | ✅ Enabled | ✅ Enabled |
-| Browser Integrity Check | ✅ Enabled | ⚠️ Test and adjust |
+| Protection | Website (everything else) | MP API paths (`/ministryplatformapi/`, `/mp/api/`, `/widgets/api/`) | Rest of `/mp/` (Platform UI, reports) |
+|---|---|---|---|
+| Cloudflare Managed Ruleset | ✅ Enabled | ✅ Enabled | ✅ Enabled |
+| CVE rules (e.g. NemesIIS) | ✅ Enabled | ✅ Enabled | ✅ Enabled |
+| Specific SQLi rules + `XSS, HTML Injection - Base Tag` ([list](#rules-we-currently-skip-on-the-mp-api-paths)) | ✅ Enabled | ❌ Excluded | ✅ Enabled |
+| OWASP Core Ruleset | ✅ Enabled | ❌ Excluded | ❌ Excluded |
+| Super Bot Fight Mode | ✅ Enabled | ❌ Excluded | ✅ Enabled |
+| DDoS protection | ✅ Enabled | ✅ Enabled | ✅ Enabled |
+| Rate limiting | ✅ Enabled | ✅ Enabled | ✅ Enabled |
+| Browser Integrity Check | ✅ Enabled | ⚠️ Test and adjust | ✅ Enabled |
 
 ## Things to keep in mind
 
 - These exceptions were tested on **one** MP deployment. Your integrations may hit other false positives.
-- Keep exceptions scoped to the **API paths**, never the whole hostname. Note that this leaves the MP sign-in pages, static files and the rest of the Platform UI fully protected.
+- Keep exceptions scoped to **specific paths**, never the whole hostname. Only the OWASP exception covers all of `/mp/`; the rest of the Platform UI keeps the full Managed Ruleset and Super Bot Fight Mode.
 - Review Security Events periodically, especially after Cloudflare publishes managed-rule updates.
 - Testing these rules and troubleshooting blocked calls: [05 – Verify and troubleshoot](05-verify-and-troubleshoot.md).
 
@@ -201,4 +226,4 @@ These aren't part of the tested setup above, but are worth considering:
 
 ## Next
 
-[03 – Other Cloudflare settings](03-cloudflare-other-settings.md): compression, caching and APO.
+[03 – Other Cloudflare settings](03-cloudflare-other-settings.md): compression, Rocket Loader, caching and APO.

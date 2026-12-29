@@ -24,6 +24,10 @@ Start right after cutover. Some checks need a day of real traffic.
 
 - [ ] Page views with filters, searches, advanced search, and saving a record
 
+**Reports (`/mp/`)**, in a private window so you aren't testing with cached scripts:
+
+- [ ] Run a report, change a parameter, go to page 2, and export to PDF
+
 **Website widgets (`/widgets/api/`)**, both anonymous and signed in:
 
 - [ ] An event registration, a custom form, a group inquiry and a serve sign-up
@@ -81,8 +85,17 @@ If you use front-end error monitoring (we use GlitchTip), widget errors with `Se
 |---|---|
 | *Sorry, you have been blocked* | WAF managed rule or custom security rule (on a file upload, check `XSS, HTML Injection - Base Tag`) |
 | *Just a moment...* | Cloudflare challenge (bot or OWASP) |
-| `949110: Inbound Anomaly Score Exceeded` in Events | OWASP anomaly threshold; check the OWASP exception in [02](02-cloudflare-security-rules.md#4-skip-the-owasp-core-ruleset-for-the-mp-api) |
+| `949110: Inbound Anomaly Score Exceeded` in Events | OWASP anomaly threshold; check the OWASP exception in [02](02-cloudflare-security-rules.md#4-skip-the-owasp-core-ruleset-for-the-mp-api-and-platform-ui) |
 | An `SQLi - ...` rule in Events | Managed Ruleset false positive on an API filter; see the skip list in [02](02-cloudflare-security-rules.md#3-managed-ruleset-exceptions-for-the-mp-api) |
+
+### MP reports don't load
+
+Open the browser's **Network** tab and run the report again.
+
+| What you see | Fix |
+|---|---|
+| **403** on `/mp/Reserved.ReportViewerWebControl.axd`, `/mp/WebResource.axd` or another `/mp/` file, with a *Just a moment...* response | Confirm OWASP is the cause in Security Events, then check that the OWASP exception covers `/mp/`, not just `/mp/api/` ([02](02-cloudflare-security-rules.md#4-skip-the-owasp-core-ruleset-for-the-mp-api-and-platform-ui)) |
+| `rocket-loader.min.js` errors in the console | Turn off Rocket Loader for the MP hostname ([03](03-cloudflare-other-settings.md#turn-off-rocket-loader-for-mp)), then look for a 403 underneath |
 
 ### An integration fails with `invalid character '\x1f'`
 
