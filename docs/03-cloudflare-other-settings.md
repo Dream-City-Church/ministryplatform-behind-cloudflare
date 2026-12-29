@@ -14,7 +14,7 @@ Settings outside the WAF for the MP hostname. Like the security rules in [02](02
 
 1. **Rules → Compression Rules → Create rule**
 2. **Name:** `MinistryPlatform API - Disable Compression`
-3. **Expression:** the same three-path expression as the security exceptions in [02](02-cloudflare-security-rules.md#2-skip-super-bot-fight-mode-for-the-mp-api):
+3. **Expression:** the same three-path expression as the bot and managed rules exceptions in [02](02-cloudflare-security-rules.md#2-skip-super-bot-fight-mode-for-the-mp-api):
    ```
    (http.host eq "your.ministryplatform.host" and (starts_with(lower(http.request.uri.path), "/ministryplatformapi/") or starts_with(lower(http.request.uri.path), "/mp/api/") or starts_with(lower(http.request.uri.path), "/widgets/api/")))
    ```
@@ -22,6 +22,34 @@ Settings outside the WAF for the MP hostname. Like the security rules in [02](02
 5. Deploy.
 
 Most integrations handle compression fine, so the only cost is somewhat larger API responses. The website and the rest of the Platform UI keep compression.
+
+## Turn off Rocket Loader for MP
+
+**Rocket Loader** speeds up pages by delaying their JavaScript. To do that, it changes every script tag and click handler on the page. MP's report viewer is built on older ASP.NET scripts that depend on each other and on load order, so it's a poor fit.
+
+**Our case:** while reports weren't loading, the browser console showed:
+
+```
+rocket-loader.min.js:1 Refused to execute script from '.../mp/WebResource.axd?...'
+because its MIME type ('text/html') is not executable
+```
+
+The underlying problem was an OWASP challenge: Cloudflare returned a challenge page instead of the script. Rocket Loader made that harder to see, and with it off the console showed the real 403. Reports loaded once we also widened the [OWASP exception](02-cloudflare-security-rules.md#4-skip-the-owasp-core-ruleset-for-the-mp-api-and-platform-ui). We haven't tested reports with that exception in place and Rocket Loader back on, but we recommend leaving it off for MP.
+
+**Fix:** a **Configuration Rule**, which leaves Rocket Loader on for the rest of your website.
+
+1. **Rules → Create rule → Configuration Rule**
+2. **Name:** `MinistryPlatform - Disable Rocket Loader`
+3. **Expression:**
+   ```
+   (http.host eq "your.ministryplatform.host")
+   ```
+4. Add the **Rocket Loader** setting and turn it **Off**.
+5. Deploy.
+
+If you don't use Rocket Loader anywhere in the zone, there's nothing to do.
+
+**To check:** open a report in a private window and view the page source. `rocket-loader.min.js` shouldn't be there.
 
 ## Don't cache MP
 

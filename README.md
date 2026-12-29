@@ -15,7 +15,7 @@ We did this in December 2026, the week Microsoft disclosed **NemesIIS (CVE-2026-
 | Phase | What happens | Live traffic affected? |
 |---|---|---|
 | **1. Before you start** | Patch, inventory what connects to MP, back up, add an IIS log field, check the certificate | No |
-| **2. Build the Cloudflare rules** | WAF and bot protections, exceptions for MP's API paths, compression rule | No; rules only apply once traffic is proxied |
+| **2. Build the Cloudflare rules** | WAF and bot protections, exceptions for MP's paths, compression rule, Rocket Loader off | No; rules only apply once traffic is proxied |
 | **3. Cutover** | Orange cloud → confirm → widgets fix → firewall lockdown | Yes; one short window |
 | **4. Verify** | Test the API, integrations, Platform UI and widgets; run the scripts; watch Security Events | — |
 
@@ -23,7 +23,9 @@ Most of the work happens in phases 1 and 2, days ahead, so the cutover itself is
 
 ## What you'll need to know
 
-**Cloudflare's WAF blocks MP's API out of the box.** The MP REST API takes SQL-style filters like `Email_Address IS NOT NULL`, and the Platform UI and website widgets send similar data. Cloudflare reads that as SQL injection. We keep the **Managed Ruleset on everywhere** (it carries the CVE rules, NemesIIS included) and skip only specific rules, plus Super Bot Fight Mode and the OWASP ruleset, on three API paths: `/ministryplatformapi/`, `/mp/api/` and `/widgets/api/`.
+**Cloudflare's WAF blocks MP's API out of the box.** The MP REST API takes SQL-style filters like `Email_Address IS NOT NULL`, and the Platform UI and website widgets send similar data. Cloudflare reads that as SQL injection. We keep the **Managed Ruleset on everywhere** (it carries the CVE rules, NemesIIS included) and skip only specific rules, plus Super Bot Fight Mode, on three API paths: `/ministryplatformapi/`, `/mp/api/` and `/widgets/api/`. The OWASP ruleset is skipped on those paths and on the rest of `/mp/`.
+
+**MP reports can break too.** The OWASP ruleset challenged the scripts and images MP's report viewer loads in the background, so reports didn't load. Skipping OWASP for all of `/mp/` fixed it. We also turned off Cloudflare's **Rocket Loader**, which rewrites the report viewer's scripts.
 
 **Some integrations can't read compressed responses.** They fail with `invalid character '\x1f'` (SecureGive did, for us). A compression rule turns compression off for the same paths.
 
@@ -37,8 +39,8 @@ Most of the work happens in phases 1 and 2, days ahead, so the cutover itself is
 |---|---|
 | [QUICKSTART.md](QUICKSTART.md) | The whole project as one page of steps, no commentary |
 | [01 – Before you start](docs/01-before-you-start.md) | Patching, inventory of what connects to MP, backups, IIS log field, certificate, planning the window |
-| [02 – Cloudflare security rules](docs/02-cloudflare-security-rules.md) | WAF, Super Bot Fight Mode and OWASP setup, the API path exceptions and skip list, NemesIIS |
-| [03 – Other Cloudflare settings](docs/03-cloudflare-other-settings.md) | Compression rule (the `\x1f` error), caching, APO |
+| [02 – Cloudflare security rules](docs/02-cloudflare-security-rules.md) | WAF, Super Bot Fight Mode and OWASP setup, the path exceptions and skip list, NemesIIS |
+| [03 – Other Cloudflare settings](docs/03-cloudflare-other-settings.md) | Compression rule (the `\x1f` error), Rocket Loader, caching, APO |
 | [04 – Cutover](docs/04-cutover.md) | Orange cloud, widgets fix, firewall lockdown, optional URL Rewrite rule, **rollback** |
 | [05 – Verify and troubleshoot](docs/05-verify-and-troubleshoot.md) | Test lists, both scripts, troubleshooting by symptom, ongoing maintenance |
 | [06 – Background: the widget CSRF problem](docs/06-background-widget-csrf.md) | How we diagnosed it, why the fix works, what didn't work |

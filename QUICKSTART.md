@@ -21,7 +21,7 @@ Tested with Cloudflare **Pro**, self-hosted MP on a single IIS server.
 
 **Protections on:** Managed Ruleset · OWASP Core Ruleset · Super Bot Fight Mode · Browser Integrity Check · DDoS · Rate limiting.
 
-**All four rules below use this expression.** Replace the hostname with yours.
+**The bot, managed rules and compression rules below use this expression.** The OWASP exception uses a wider one. Replace the hostname with yours in both.
 
 ```
 (http.host eq "your.ministryplatform.host" and (starts_with(lower(http.request.uri.path), "/ministryplatformapi/") or starts_with(lower(http.request.uri.path), "/mp/api/") or starts_with(lower(http.request.uri.path), "/widgets/api/")))
@@ -33,8 +33,13 @@ Tested with Cloudflare **Pro**, self-hosted MP on a single IIS server.
   `SQLi - IS NULL` · `SQLi - AND LIKE` · `SQLi - LIKE 2` · `SQLi - LIKE 3` · `SQLi - Comparison - Body` · `SQLi - Equation` (×2) · `SQLi - Equation - Body` · `SQLi - AND/OR Digit Operator Digit` (×2) · `SQLi - AND/OR Digit Operator Digit - Body` · `SQLi - WHERE a=a ORDER BY` · `SQLi - String Function` (×2) · `SQLi - Convert Function` · `SQLi - ORD and ASCII` · `SQLi - ORD and ASCII - Body` · `SQLi - SELECT Expression` · `SQLi - SELECT Expression - Body` · `SQLi - Sub Query` (×2) · `SQLi - UNION in MSSQL` · `SQLi - UNION in MSSQL - Body` · `SQLi - UNION - 2` · `SQLi - UNION - 3` · `SQLi - ORDER/GROUP BY` · `SQLi - String Concatenation - Body` (×2) · `SQLi - Common Patterns - Body` · `SQLi - Common Payloads` · `SQLi - Generic` · `SQLi - Keyword + SubExpress + Comment` · `XSS, HTML Injection - Base Tag` (file uploads)
 
   (×2) means two separate rules share that name. Skip each by ID.
-- [ ] **Managed rules exception** `MinistryPlatform API - OWASP Exception` → **Skip** → ✅ Cloudflare OWASP Core Ruleset. Leave Cloudflare Managed Ruleset unchecked.
+- [ ] **Managed rules exception** `MinistryPlatform API - OWASP Exception` → **Skip** → ✅ Cloudflare OWASP Core Ruleset. Leave Cloudflare Managed Ruleset unchecked. This one covers **all of `/mp/`**, not just `/mp/api/`, or MP reports can fail to load:
+
+  ```
+  (http.host eq "your.ministryplatform.host" and (starts_with(lower(http.request.uri.path), "/ministryplatformapi/") or starts_with(lower(http.request.uri.path), "/mp/") or starts_with(lower(http.request.uri.path), "/widgets/api/")))
+  ```
 - [ ] **Compression rule** (under **Rules → Compression Rules**, not Security) `MinistryPlatform API - Disable Compression` → **Disable compression**. Prevents `invalid character '\x1f'` errors in some integrations (for us, SecureGive).
+- [ ] **Configuration rule** (under **Rules**) `MinistryPlatform - Disable Rocket Loader` → expression `(http.host eq "your.ministryplatform.host")` → **Rocket Loader: Off**. Skip this if Rocket Loader is already off for the whole zone.
 - [ ] Make sure no **Cache Rule** applies to the MP hostname.
 
 ## Phase 3: Cutover (one sitting, in this order) — [docs/04](docs/04-cutover.md)
@@ -57,6 +62,7 @@ Tested with Cloudflare **Pro**, self-hosted MP on a single IIS server.
 - [ ] **REST API:** get a token, read `/ministryplatformapi/tables/`, filter with `IS NULL` / `AND` / `OR`, use `$select` / `$orderby`, create and update a record, upload a file.
 - [ ] **Every integration and scheduled job** runs.
 - [ ] **Platform UI:** filtered page views, search, save a record.
+- [ ] **Reports**, in a private window: run one, change a parameter, go to page 2, export to PDF.
 - [ ] **Website widgets**, anonymous and signed in: event registration, custom form, group inquiry, serve sign-up.
 - [ ] Run [`scripts/csrf-idle-test.js`](scripts/csrf-idle-test.js) in the browser console on your MP hostname. Every line should say `ok`.
 - [ ] Watch **Security → Events** for blocks on legitimate traffic. Add the narrowest exception for each.
